@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.env
+
+# Recordings of the app contain logins
+*.flow
+rema_shareable.json

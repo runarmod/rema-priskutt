@@ -1,0 +1,24 @@
+[project]
+name = "rema-priskutt"
+version = "0.1.0"
+description = "Activates REMA 1000 Personlige Priskutt and posts them to Discord"
+requires-python = ">=3.15"
+dependencies = ["tzdata"]
+
+[dependency-groups]
+dev = ["pytest", "ruff", "ty"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+# Keeps to syntax that older Ruff versions in editors also understand
+target-version = "py313"
+
+[tool.ruff.lint]
+extend-select = ["I", "UP", "B"]
