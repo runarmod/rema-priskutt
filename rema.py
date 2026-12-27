@@ -406,7 +406,7 @@ def guarded_check():
         sunday = str((now - timedelta(days=(now.weekday() + 1) % 7)).date())
         if now.weekday() == 0 and now.hour >= 12 and not has_deals(state) and state.get("no_deals_note") != sunday:
             with contextlib.suppress(Failed):
-                discord("ℹ️ No personal price cuts from REMA so far this week. I'll keep checking.")
+                discord("📭 No personal price cuts from REMA so far this week. I'll keep checking.")
                 state["no_deals_note"] = sunday
     save("state.json", state)
     return problem is None
