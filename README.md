@@ -6,6 +6,11 @@ New price cuts come every Sunday, but only count after you tap "Aktiver Priskutt
 
 Unofficial: not made or approved by REMA 1000, and it may stop working whenever they change their app. Use it with your own account.
 
+> [!NOTE]
+> This project was built together with an AI (Claude), which wrote most of the code, tests and docs. Use it at your own risk.
+>
+> <a href="https://0rwx.com/"><img src="https://0rwx.com/static/AI-W-light.svg" alt="AI:W, AI collaboration" width="120"></a>
+
 ## Setup
 
 1. **Discord webhook:** channel settings → Integrations → Webhooks → New Webhook → Copy Webhook URL.
