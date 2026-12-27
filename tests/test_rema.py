@@ -1,4 +1,5 @@
 import base64
+import fcntl
 import json
 import re
 import time
@@ -34,7 +35,8 @@ class World:
         self.access_token = None
         self.active = self.activation_broken = False
         self.activations, self.messages, self.picture_headers = [], [], []
-        self.rema_status, self.discord_failures, self.renewals = 200, 0, 0
+        self.rema_status, self.picture_status = 200, 200
+        self.discord_failures = self.renewals = 0
 
     def http(self, method, url, headers=None, body=None, limit=0):
         headers, body = headers or {}, body or b""
@@ -57,7 +59,7 @@ class World:
         if self.rema_status != 200:
             return self.rema_status, b""
         if "getproductimg" in url:
-            return 200, WEBP
+            return self.picture_status, WEBP
         if method == "POST":
             self.activations.append(json.loads(body))
             self.active = not self.activation_broken
@@ -169,9 +171,20 @@ def test_activation_without_effect_is_a_problem(world):
     assert not rema.guarded_check()
 
 
+@pytest.mark.parametrize("status", [401, 404, 500])
+def test_message_is_sent_without_a_picture_that_fails(world, status):
+    world.picture_status = status
+    assert rema.guarded_check()
+    [(message, pictures)] = world.messages
+    assert len(message["embeds"]) == 3
+    assert pictures == 1
+
+
 @pytest.mark.parametrize("right_state", [True, False])
 def test_login(world, monkeypatch, capsys, right_state):
     def paste(_prompt):
+        with open(rema.DATA / "lock", "w") as f:  # scheduled checks can still run while we wait
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
         link = re.search(r"https://\S+/authorize\S+", capsys.readouterr().out)
         assert link
         state = parse_qs(urlsplit(link[0]).query)["state"][0]
@@ -179,12 +192,22 @@ def test_login(world, monkeypatch, capsys, right_state):
 
     monkeypatch.setattr("builtins.input", paste)
     if right_state:
-        rema.login()
+        assert rema.login()
         assert world.renewals == 1
+        assert "activated" in text(world)
     else:
         with pytest.raises(rema.Failed):
             rema.login()
         assert world.renewals == 0
+
+
+def test_login_without_a_terminal(world, monkeypatch):
+    def no_terminal(_prompt):
+        raise EOFError
+
+    monkeypatch.setattr("builtins.input", no_terminal)
+    with pytest.raises(rema.Failed, match="-it"):
+        rema.login()
 
 
 @pytest.mark.parametrize(

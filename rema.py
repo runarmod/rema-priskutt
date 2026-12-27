@@ -173,29 +173,35 @@ def login():
     )
     print("\n2. Log in with Vipps. You end on a blank page or an error page. That is expected.")
     print("3. Copy the whole address of that page from the address bar and paste it here.\n")
-    q = parse_qs(urlsplit(input("Address: ").strip()).query)
+    try:
+        address = input("Address: ")
+    except EOFError:
+        raise Failed("Nothing was pasted. With docker exec, remember -it") from None
+    q = parse_qs(urlsplit(address.strip()).query)
     if "error" in q:
         raise Failed(f"The login failed: {q.get('error_description', q['error'])[0]}")
     if "code" not in q:
         raise Failed("That address has no login code in it. It should contain 'callback?code='. Run login again.")
     if q.get("state") != [state]:
         raise Failed("That address is from another login attempt. Run login again and use the new link.")
-    try:
-        token_request(
-            {
-                "grant_type": "authorization_code",
-                "code": q["code"][0],
-                "code_verifier": verifier,
-                "redirect_uri": REDIRECT,
-            }
-        )
-    except LoginNeeded:
-        raise Failed("The login code was rejected. It is short-lived, so run login again.") from None
-    s = load("state.json")
-    s.pop("problem", None)
-    s.pop("failures", None)
-    save("state.json", s)
-    log("Logged in.")
+    with locked():  # only now: an abandoned login must not block the scheduled checks
+        try:
+            token_request(
+                {
+                    "grant_type": "authorization_code",
+                    "code": q["code"][0],
+                    "code_verifier": verifier,
+                    "redirect_uri": REDIRECT,
+                }
+            )
+        except LoginNeeded:
+            raise Failed("The login code was rejected. It is short-lived, so run login again.") from None
+        s = load("state.json")
+        s.pop("problem", None)
+        s.pop("failures", None)
+        save("state.json", s)
+        log("Logged in.")
+        return guarded_check()
 
 
 # ---------- REMA ----------
@@ -268,7 +274,7 @@ def picture(offer):
             if status == 200 and kind(data):
                 return data, kind(data)
     for gtin in (offer.get("gtins") or [])[:3]:
-        with contextlib.suppress(Failed):
+        with contextlib.suppress(Failed, LoginNeeded):  # a missing picture must not stop the message
             data = rema(
                 "GET",
                 "/papirfly/getproductimg?" + urlencode({"gtin": gtin, "quality": 6, "webpformat": "true"}),
@@ -443,9 +449,7 @@ def main():
     elif command == "login":
         if not WEBHOOK:
             raise Failed("DISCORD_WEBHOOK_URL is not set. Put it in .env first")
-        with locked():
-            login()
-            return 0 if guarded_check() else 1
+        return 0 if login() else 1
     elif command == "check":
         with locked():
             return 0 if guarded_check() else 1
