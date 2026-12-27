@@ -1,6 +1,6 @@
 [project]
 name = "rema-priskutt"
-version = "0.1.0"
+version = "0.0.0"
 description = "Activates REMA 1000 Personlige Priskutt and posts them to Discord"
 requires-python = ">=3.15"
 dependencies = ["tzdata"]
