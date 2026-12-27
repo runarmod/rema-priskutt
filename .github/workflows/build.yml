@@ -3,7 +3,7 @@ name: Build image
 # Every push and PR checks the code and builds the image without publishing.
 # To release, run this workflow from the Actions tab and pick major/minor/patch:
 # it bumps the version in pyproject.toml, commits, tags v<version> and pushes
-# ghcr.io/<owner>/<repo>:<version> and :latest.
+# ghcr.io/<owner>/<repo>:<version> and :latest, and creates a GitHub release.
 
 on:
   pull_request:
@@ -70,6 +70,7 @@ jobs:
           git push --atomic origin HEAD:main "v$version"
           image=ghcr.io/${GITHUB_REPOSITORY,,}
           echo "tags=$image:$version,$image:latest" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
       # Also build for ARM, such as a Raspberry Pi.
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
@@ -86,3 +87,7 @@ jobs:
           tags: ${{ steps.bump.outputs.tags }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - run: gh release create "$TAG" --generate-notes --verify-tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.bump.outputs.tag }}
